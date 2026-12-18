@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1
+
+- Cindy plugin KV is the source of truth. First run imports the Kiteline ledger once; status changes sync to Kiteline.
+
 ## 1.5.3
 
 - Prevent duplicate restored todos; merge same-title active items.

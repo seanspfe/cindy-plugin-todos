@@ -137,6 +137,54 @@
         channel.postMessage({ type: 'todos', reqId: reqId, items: updated.items, generatedAt: updated.generatedAt });
         return;
       }
+      if (msg.type === 'seed') {
+        var seeded = await readLedger();
+        channel.postMessage({ type: 'seed', reqId: reqId, items: seeded.items });
+        return;
+      }
+      if (msg.type === 'sync-status') {
+        var syncItem = msg.item || {};
+        var syncStatus = msg.status || '';
+        var syncText = syncItem.text || syncItem.title || '';
+        var syncSid = sessionOf(syncItem);
+        if (syncStatus === 'planned') {
+          channel.postMessage({ type: 'synced', reqId: reqId, ok: true });
+          return;
+        }
+        if (syncStatus === 'pending') {
+          if (!syncText) throw new Error('This todo has no title');
+          if (!syncSid) throw new Error('This todo has no linked Kiteline session');
+          var current = await readLedger();
+          var existing = current.items.find(function (x) { return x.text === syncText; });
+          if (existing) {
+            channel.postMessage({ type: 'synced', reqId: reqId, ok: true, kitelineRef: existing.ref, kitelineKey: existing.key || syncItem.key || '' });
+            return;
+          }
+          var createCmd = 'python3 "$HOME/.ccpulse/ccpulse-watch.py" todo --session ' +
+            shellQuote(syncSid) + ' ' + shellQuote(syncText);
+          if (syncItem.detail) createCmd += ' --detail ' + shellQuote(syncItem.detail);
+          var createdOut = await run(createCmd);
+          var refMatch = createdOut.match(/编号 (t-[0-9a-f]{6})/);
+          channel.postMessage({
+            type: 'synced', reqId: reqId, ok: true,
+            kitelineRef: refMatch ? refMatch[1] : (syncItem.kitelineRef || ''),
+            kitelineKey: syncItem.key || syncItem.kitelineKey || ''
+          });
+          return;
+        }
+        if (syncStatus === 'done' || syncStatus === 'doing') {
+          var syncRef = syncItem.kitelineRef || syncItem.ref;
+          if (!syncSid || !syncRef) throw new Error('This todo has no linked Kiteline record');
+          var syncAction = syncStatus === 'done' ? 'done' : 'start';
+          var syncNote = syncStatus === 'done' ? 'Marked done from Cindy To-dos' : 'Marked Now from Cindy To-dos';
+          var syncCmd = 'python3 "$HOME/.ccpulse/ccpulse-watch.py" todo ' + syncAction +
+            ' --session ' + shellQuote(syncSid) + ' ' + shellQuote(syncRef) + ' ' + shellQuote(syncNote);
+          await run(syncCmd);
+          channel.postMessage({ type: 'synced', reqId: reqId, ok: true });
+          return;
+        }
+        throw new Error('Unsupported sync status: ' + syncStatus);
+      }
       if (msg.type === 'reopen') {
         var reopenItem = msg.item || {};
         var reopenText = reopenItem.text || reopenItem.title || '';

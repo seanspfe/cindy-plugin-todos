@@ -6,7 +6,7 @@
   var toast = document.getElementById('toast');
 
   var labels = { doing: '进行中', planned: '已计划', pending: '待处理', done: '已完成', blocked: '受阻' };
-  var state = { items: [], doneItems: [], notes: {}, plans: {}, snapshotDetails: {}, editing: null, offline: false };
+  var state = { items: [], doneItems: [], notes: {}, plans: {}, snapshotItems: [], snapshotDetails: {}, editing: null };
   var channel = new BroadcastChannel('audit-todos');
   var pending = {};
   var seq = 0;
@@ -22,7 +22,7 @@
     toast.hidden = false;
     toast.textContent = message;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toast.hidden = true; }, 3200);
+    toastTimer = setTimeout(function () { toast.hidden = true; }, 3600);
   }
 
   function wake() {
@@ -62,10 +62,31 @@
     var msg = event.data || {};
     var waiter = pending[msg.reqId];
     if (!waiter) return;
-    if (msg.type === 'todos') waiter.resolve(msg);
+    if (msg.type === 'synced' || msg.type === 'todos' || msg.type === 'opened' || msg.type === 'seed') waiter.resolve(msg);
     else if (msg.type === 'error') waiter.reject(new Error(msg.message || '操作失败'));
-    else if (msg.type === 'opened') waiter.resolve(msg);
   };
+
+  function loadSnapshotMeta() {
+    return fetch('todos.json?ts=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (data) {
+      state.snapshotItems = data.items || [];
+      var map = {};
+      state.snapshotItems.forEach(function (x) {
+        if (x && x.title && x.detail) map[x.title] = x.detail;
+      });
+      state.snapshotDetails = map;
+    }).catch(function () {
+      state.snapshotItems = [];
+      state.snapshotDetails = {};
+    });
+  }
+
+  function detailOf(item) {
+    var key = item.text || item.title || '';
+    return item.detail || state.snapshotDetails[key] || '';
+  }
 
   function loadKV() {
     return fetch('/kv').then(function (r) { return r.json(); }).then(function (cfg) {
@@ -73,58 +94,65 @@
       state.notes = cfg.notes && typeof cfg.notes === 'object' ? cfg.notes : {};
       state.plans = cfg.plans && typeof cfg.plans === 'object' ? cfg.plans : {};
       state.doneItems = Array.isArray(cfg.doneItems) ? cfg.doneItems.filter(function (x) { return x && x.ref; }) : [];
+      if (Array.isArray(cfg.items)) {
+        state.items = cfg.items.filter(function (x) { return x && x.ref && x.status !== 'done'; });
+        syncDoneItems(state.items);
+        return;
+      }
+      return wake().then(function () {
+        return request({ type: 'seed' }, 6000);
+      }).then(function (res) {
+        state.items = (res.items || []).map(function (x, i) {
+          var ref = x.ref || ('c-' + i);
+          var text = x.text || x.title || '';
+          return {
+            id: ref, ref: ref, text: text,
+            detail: x.detail || state.snapshotDetails[text] || '',
+            status: x.status || 'pending', key: x.key || '',
+            kitelineRef: x.ref || '', kitelineKey: x.key || '',
+            createdAt: x.at || Date.now() + i, updatedAt: Date.now()
+          };
+        });
+        state.doneItems = [];
+        syncDoneItems(state.items);
+        return saveKV();
+      }).catch(function () {
+        state.items = state.snapshotItems.map(function (x, i) {
+          var ref = x.ref || ('c-' + i);
+          var text = x.title || x.text || '';
+          return {
+            id: ref, ref: ref, text: text,
+            detail: x.detail || '', status: 'pending', key: '',
+            kitelineRef: '', kitelineKey: '', createdAt: Date.now() + i, updatedAt: Date.now()
+          };
+        });
+        state.doneItems = [];
+        return saveKV();
+      });
     }).catch(function () {
+      state.items = [];
+      state.doneItems = [];
       state.notes = {};
       state.plans = {};
-      state.doneItems = [];
     });
   }
 
   function saveKV() {
     return fetch('/kv').then(function (r) { return r.json(); }).then(function (cfg) {
       cfg = cfg && typeof cfg === 'object' ? cfg : {};
+      cfg.items = state.items;
+      cfg.doneItems = state.doneItems;
       cfg.notes = state.notes;
       cfg.plans = state.plans;
-      cfg.doneItems = state.doneItems;
       return fetch('/kv', { method: 'PUT', body: JSON.stringify(cfg) });
     });
   }
 
-  function loadSnapshotMeta() {
-    return fetch('todos.json?ts=' + Date.now(), { cache: 'no-store' }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    }).then(function (data) {
-      var map = {};
-      (data.items || []).forEach(function (x) {
-        if (x && x.title && x.detail) map[x.title] = x.detail;
-      });
-      state.snapshotDetails = map;
-    }).catch(function () {
-      state.snapshotDetails = {};
-    });
-  }
-
-  function detailOf(item) {
-    var key = item.text || item.title || '';
-    return item.detail || state.snapshotDetails[key] || item.progress || '';
-  }
-
   function effectiveStatus(item) {
+    if (item.status === 'done') return 'done';
     if (item.status === 'doing') return 'doing';
     if (state.plans[item.ref] === 'planned') return 'planned';
     return item.status || 'pending';
-  }
-
-  function loadSnapshot() {
-    return fetch('todos.json?ts=' + Date.now(), { cache: 'no-store' }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    }).then(function (data) {
-      state.items = (data.items || []).filter(function (x) { return x.status !== 'done'; });
-      state.offline = true;
-      render();
-    });
   }
 
   function syncDoneItems(active) {
@@ -135,79 +163,74 @@
   }
 
   function load() {
-    summary.textContent = '正在连接…';
-    footer.textContent = '';
-    list.innerHTML = '';
-    wake().then(function () {
-      return request({ type: 'load' }, 5500);
-    }).then(function (data) {
-      state.items = data.items || [];
-      state.offline = false;
-      syncDoneItems(state.items);
-      saveKV().catch(function () {});
-      render();
-    }).catch(function () {
-      return loadSnapshot().catch(function (err) {
-        summary.textContent = '读取失败';
-        footer.innerHTML = '<span class="err">' + esc(err.message || String(err)) + '</span>';
-      });
+    render();
+  }
+
+  function updateItemRefs(ref, kitelineRef, kitelineKey) {
+    state.items = state.items.map(function (x) {
+      return x.ref === ref ? Object.assign({}, x, { kitelineRef: kitelineRef, kitelineKey: kitelineKey || x.kitelineKey }) : x;
+    });
+    state.doneItems = state.doneItems.map(function (x) {
+      return x.ref === ref ? Object.assign({}, x, { kitelineRef: kitelineRef, kitelineKey: kitelineKey || x.kitelineKey }) : x;
     });
   }
 
-  function statusRequest(item, status, fromDone) {
-    var beforeItems = state.items.map(function (x) { return Object.assign({}, x); });
-    var beforeDone = state.doneItems.map(function (x) { return Object.assign({}, x); });
-
+  function statusRequest(item, status) {
+    var current = effectiveStatus(item);
     if (status === 'done') {
-      var snapshot = Object.assign({}, item, { status: 'done', doneAt: Date.now() });
+      var snapshot = Object.assign({}, item, { status: 'done', prevStatus: current, doneAt: Date.now(), updatedAt: Date.now() });
       state.items = state.items.filter(function (x) { return x.ref !== item.ref; });
       state.doneItems = state.doneItems.filter(function (x) { return x.ref !== item.ref && x.text !== item.text; }).concat([snapshot]);
+    } else if (status === 'pending') {
+      state.doneItems = state.doneItems.filter(function (x) { return x.ref !== item.ref && x.text !== item.text; });
+      state.items = state.items.filter(function (x) { return x.ref !== item.ref; }).concat([Object.assign({}, item, { status: 'pending', updatedAt: Date.now() })]);
+      delete state.plans[item.ref];
     } else {
-      state.doneItems = state.doneItems.filter(function (x) { return x.ref !== item.ref; });
-      state.items = state.items.filter(function (x) { return x.ref !== item.ref; }).concat([Object.assign({}, item, { status: status })]);
+      state.items = state.items.map(function (x) {
+        return x.ref === item.ref ? Object.assign({}, x, { status: status, updatedAt: Date.now() }) : x;
+      });
     }
     saveKV().catch(function () {});
     render();
 
-    request({ type: 'set-status', item: item, status: status }, 9000).then(function (data) {
-      state.items = data.items || [];
-      state.offline = false;
-      if (status === 'doing') {
-        delete state.plans[item.ref];
-        syncDoneItems(state.items);
-      }
+    if (status === 'planned') {
+      showToast('已标记为已计划');
+      return;
+    }
+    if (!item.key && !item.kitelineKey) {
+      showToast('已保存到 Cindy；未关联 Kiteline');
+      return;
+    }
+    wake().then(function () {
+      return request({ type: 'sync-status', item: item, status: status }, 9000);
+    }).then(function (res) {
+      if (res && res.kitelineRef) updateItemRefs(item.ref, res.kitelineRef, res.kitelineKey);
       saveKV().catch(function () {});
       render();
-      showToast(status === 'done' ? '已标记完成，移到底部' : '已恢复为活跃待办');
+      showToast(status === 'done' ? '已标记完成并同步到 Kiteline' : status === 'pending' ? '已恢复为待处理并同步' : '已同步到 Kiteline');
     }).catch(function (err) {
-      state.items = beforeItems;
-      state.doneItems = beforeDone;
+      saveKV().catch(function () {});
       render();
-      showToast('回写失败：' + (err.message || String(err)));
+      showToast('已保存到 Cindy；Kiteline 同步失败：' + (err.message || String(err)));
     });
   }
 
   function reopenRequest(item) {
-    var beforeDone = state.doneItems.map(function (x) { return Object.assign({}, x); });
-    state.doneItems = state.doneItems.filter(function (x) { return x.ref !== item.ref; });
-    saveKV().catch(function () {});
-    render();
-    request({ type: 'reopen', item: item }, 9000).then(function (data) {
-      state.items = data.items || [];
-      state.offline = false;
-      syncDoneItems(state.items);
+    var exists = state.items.some(function (x) { return x.ref !== item.ref && x.text === item.text; });
+    if (exists) {
+      state.doneItems = state.doneItems.filter(function (x) { return x.ref !== item.ref && x.text !== item.text; });
       saveKV().catch(function () {});
       render();
-      showToast(data && data.duplicate ? '已有同标题待办，未重复创建' : '已恢复为待处理');
-    }).catch(function (err) {
-      state.doneItems = beforeDone;
-      render();
-      showToast('恢复失败：' + (err.message || String(err)));
-    });
+      showToast('已有同标题待办，未重复恢复');
+      return;
+    }
+    statusRequest(item, 'pending');
   }
 
   function openSession(item) {
-    request({ type: 'open-session', item: item }, 8000).then(function () {
+    wake().then(function () {
+      return request({ type: 'open-session', item: item }, 8000);
+    }).then(function () {
       showToast('已定位到最早相关消息');
     }).catch(function (err) {
       showToast('打开会话失败：' + (err.message || String(err)));
@@ -217,7 +240,7 @@
   function actionButtons(item, status, isDone) {
     var note = state.notes[item.ref] || '';
     var detail = detailOf(item);
-    var hasSession = !!(item.key && String(item.key).indexOf('#') >= 0);
+    var hasSession = !!(item.key || item.kitelineKey);
     var html = '<div class="actions">';
     if (isDone) {
       html += '<button class="undo" data-action="undo">Undone</button>';
@@ -264,7 +287,7 @@
           saveKV().then(function () {
             state.editing = null;
             render();
-            showToast('备注已保存');
+            showToast('备注已保存到 Cindy');
           }).catch(function (err) {
             showToast('备注保存失败：' + (err.message || String(err)));
           });
@@ -301,10 +324,10 @@
   function render() {
     var active = state.items.filter(function (x) { return x.status !== 'done'; });
     var doing = active.filter(function (x) { return effectiveStatus(x) === 'doing'; }).length;
-    var done = state.doneItems.slice().sort(function (a, b) { return (a.doneAt || 0) - (b.doneAt || 0); });
-    summary.textContent = active.length + ' 条待办 · ' + doing + ' 条进行中' +
-      (done.length ? ' · ' + done.length + ' 条已完成' : '') + (state.offline ? ' · 离线快照' : '');
-    footer.textContent = state.offline ? '当前显示快照；连接恢复后刷新。' : '数据实时读取自 Kiteline 待办。';
+    var done = state.doneItems.filter(function (d) { return !active.some(function (a) { return a.ref === d.ref || a.text === d.text; }); })
+      .slice().sort(function (a, b) { return (a.doneAt || 0) - (b.doneAt || 0); });
+    summary.textContent = active.length + ' 条待办 · ' + doing + ' 条进行中' + (done.length ? ' · ' + done.length + ' 条已完成' : '');
+    footer.textContent = '数据源：Cindy 插件存储；操作会同步到 Kiteline。';
     list.innerHTML = '';
 
     if (!active.length && !done.length) {
@@ -314,15 +337,12 @@
       list.appendChild(empty);
       return;
     }
-
-    active.forEach(function (item) {
-      list.appendChild(makeCard(item, effectiveStatus(item), false));
-    });
-    done.forEach(function (item) {
-      list.appendChild(makeCard(item, 'done', true));
-    });
+    active.forEach(function (item) { list.appendChild(makeCard(item, effectiveStatus(item), false)); });
+    done.forEach(function (item) { list.appendChild(makeCard(item, 'done', true)); });
   }
 
-  refresh.addEventListener('click', load);
-  loadKV().then(loadSnapshotMeta).then(load);
+  refresh.addEventListener('click', function () {
+    loadSnapshotMeta().then(loadKV).then(load);
+  });
+  loadSnapshotMeta().then(loadKV).then(load);
 })();

@@ -1,27 +1,20 @@
-# To-dos 1.5.3
+# To-dos 1.6.1
 
-A right-sidebar To-dos panel for Cindy, backed by the local Kiteline ledger.
+A right-sidebar To-dos panel for Cindy. Cindy plugin KV is the source of truth; operations sync one-way to the Kiteline ledger.
 
-## Changes in 1.5.3
+## Changes in 1.6.1
 
-- Prevent duplicate restored todos: Undone checks for an existing active item with the same title.
-- Merge duplicate active items during cleanup.
-- Completed-item cache is deduplicated by title as well as reference.
-
-## Features
-
-- Live reads ~/.ccpulse/agent-todos.json from Kiteline desktop.
-- Plan / Now / Done actions with colours.
-- Done items stay at the bottom; Undone restores them as pending with the original title and body.
-- Per-item notes stored in plugin KV.
-- Open jumps to the earliest related message in the current Cindy task.
-- Falls back to the bundled snapshot when the live ledger is unavailable.
+- The panel reads todo items and statuses from Cindy plugin KV, not directly from Kiteline on every load.
+- First run imports the Kiteline ledger once and stores the Kiteline ref/session mapping.
+- Plan / Now / Done / Undone changes are written back to Kiteline through ccpulse-watch.py.
+- Notes and the completed list are stored in Cindy plugin KV.
+- Message-level Open still jumps to the earliest related message in the current Cindy task.
 
 ## Install
 
-1. Download audit-todos-1.5.3.cindy.
+1. Download audit-todos-1.6.1.cindy.
 2. Import it into Cindy and enable the plugin.
 3. Approve the declared permissions.
 4. Open the To-dos tab in the right sidebar.
 
-Requires Cindy 0.1.192+ and the Kiteline desktop app on the same computer.
+Requires Cindy 0.1.192+. Kiteline is optional; if present, the first run imports its local ledger and subsequent changes sync to it.

@@ -4,8 +4,8 @@
   "name": "To-dos",
   "description": "在右侧栏查看、备注、标记 Kiteline 待办，并打开原话题。",
   "whenToUse": "用户想查看或推进 Kiteline/Cindy 待办、逐条讨论时",
-  "version": "1.5.3",
-  "releaseNotes": "Prevent duplicate restored todos; merge same-title active items.",
+  "version": "1.6.1",
+  "releaseNotes": "Cindy plugin KV is the source of truth; operations sync one-way to Kiteline. First run can import the Kiteline ledger.",
   "minCindyVersion": "0.1.192",
   "entry": "main.js",
   "agent": {
