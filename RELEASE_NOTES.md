@@ -1,6 +1,11 @@
-# To-dos 1.5.1
+# To-dos 1.5.2
 
 A right-sidebar To-dos panel for Cindy, backed by the local Kiteline ledger.
+
+## Changes in 1.5.2
+
+- Open now resolves the current Cindy task generically; no project-specific fallback.
+- Public package is sanitized: no audit data or infrastructure names are bundled.
 
 ## Features
 
@@ -13,7 +18,7 @@ A right-sidebar To-dos panel for Cindy, backed by the local Kiteline ledger.
 
 ## Install
 
-1. Download audit-todos-1.5.1.cindy.
+1. Download audit-todos-1.5.2.cindy.
 2. Import it into Cindy and enable the plugin.
 3. Approve the declared permissions.
 4. Open the To-dos tab in the right sidebar.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2
+
+- Remove project-specific task fallback; Open uses the current Cindy task.
+
 ## 1.5.1
 
 - Undone now re-registers the item as pending instead of in progress.

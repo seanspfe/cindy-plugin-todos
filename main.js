@@ -75,8 +75,8 @@
     var list = unpack(await cindy.host.call('cindy_helper', 'list_tasks', { view: 'all', limit: 100 }));
     var tasks = list.tasks || [];
     return tasks.find(function (t) { return t && t.isCurrent; }) ||
-      tasks.find(function (t) { return t && t.project === 'opt-remna-protocol'; }) ||
-      tasks.find(function (t) { return t && String(t.title || '').indexOf('opt-remna-protocol') >= 0; });
+      tasks.find(function (t) { return t && t.kind === 'task'; }) ||
+      null;
   }
 
   async function findAnchor(target, item) {

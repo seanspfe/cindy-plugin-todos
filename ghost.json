@@ -4,8 +4,8 @@
   "name": "To-dos",
   "description": "在右侧栏查看、备注、标记 Kiteline 待办，并打开原话题。",
   "whenToUse": "用户想查看或推进 Kiteline/Cindy 待办、逐条讨论时",
-  "version": "1.5.1",
-  "releaseNotes": "Undone 重新登记为待处理，不再变成进行中。",
+  "version": "1.5.2",
+  "releaseNotes": "Open resolves the current Cindy task generically; no project-specific fallback.",
   "minCindyVersion": "0.1.192",
   "entry": "main.js",
   "agent": {
