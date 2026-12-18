@@ -129,8 +129,9 @@
 
   function syncDoneItems(active) {
     var refs = {};
-    active.forEach(function (x) { refs[x.ref] = true; });
-    state.doneItems = state.doneItems.filter(function (x) { return !refs[x.ref]; });
+    var texts = {};
+    active.forEach(function (x) { refs[x.ref] = true; if (x.text) texts[x.text] = true; });
+    state.doneItems = state.doneItems.filter(function (x) { return !refs[x.ref] && !texts[x.text]; });
   }
 
   function load() {
@@ -160,7 +161,7 @@
     if (status === 'done') {
       var snapshot = Object.assign({}, item, { status: 'done', doneAt: Date.now() });
       state.items = state.items.filter(function (x) { return x.ref !== item.ref; });
-      state.doneItems = state.doneItems.filter(function (x) { return x.ref !== item.ref; }).concat([snapshot]);
+      state.doneItems = state.doneItems.filter(function (x) { return x.ref !== item.ref && x.text !== item.text; }).concat([snapshot]);
     } else {
       state.doneItems = state.doneItems.filter(function (x) { return x.ref !== item.ref; });
       state.items = state.items.filter(function (x) { return x.ref !== item.ref; }).concat([Object.assign({}, item, { status: status })]);
@@ -197,7 +198,7 @@
       syncDoneItems(state.items);
       saveKV().catch(function () {});
       render();
-      showToast('已恢复为待处理');
+      showToast(data && data.duplicate ? '已有同标题待办，未重复创建' : '已恢复为待处理');
     }).catch(function (err) {
       state.doneItems = beforeDone;
       render();

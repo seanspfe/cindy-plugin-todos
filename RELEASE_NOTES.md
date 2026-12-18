@@ -1,11 +1,12 @@
-# To-dos 1.5.2
+# To-dos 1.5.3
 
 A right-sidebar To-dos panel for Cindy, backed by the local Kiteline ledger.
 
-## Changes in 1.5.2
+## Changes in 1.5.3
 
-- Open now resolves the current Cindy task generically; no project-specific fallback.
-- Public package is sanitized: no audit data or infrastructure names are bundled.
+- Prevent duplicate restored todos: Undone checks for an existing active item with the same title.
+- Merge duplicate active items during cleanup.
+- Completed-item cache is deduplicated by title as well as reference.
 
 ## Features
 
@@ -18,7 +19,7 @@ A right-sidebar To-dos panel for Cindy, backed by the local Kiteline ledger.
 
 ## Install
 
-1. Download audit-todos-1.5.2.cindy.
+1. Download audit-todos-1.5.3.cindy.
 2. Import it into Cindy and enable the plugin.
 3. Approve the declared permissions.
 4. Open the To-dos tab in the right sidebar.

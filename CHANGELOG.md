@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.3
+
+- Prevent duplicate restored todos; merge same-title active items.
+
 ## 1.5.2
 
 - Remove project-specific task fallback; Open uses the current Cindy task.

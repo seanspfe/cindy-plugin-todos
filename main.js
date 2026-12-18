@@ -146,6 +146,11 @@
         var reopenCmd = 'python3 "$HOME/.ccpulse/ccpulse-watch.py" todo --session ' +
           shellQuote(reopenSid) + ' ' + shellQuote(reopenText);
         if (reopenItem.detail) reopenCmd += ' --detail ' + shellQuote(reopenItem.detail);
+        var beforeReopen = await readLedger();
+        if (beforeReopen.items.some(function (x) { return x.text === reopenText; })) {
+          channel.postMessage({ type: 'todos', reqId: reqId, items: beforeReopen.items, generatedAt: beforeReopen.generatedAt, duplicate: true });
+          return;
+        }
         await run(reopenCmd);
         await new Promise(function (r) { setTimeout(r, 500); });
         var reopened = await readLedger();
