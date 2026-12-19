@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- Notes can be collapsed/expanded; done items default to collapsed notes.
+
 ## 1.6.1
 
 - Cindy plugin KV is the source of truth. First run imports the Kiteline ledger once; status changes sync to Kiteline.

@@ -18,3 +18,5 @@ A right-sidebar To-dos panel for Cindy. Cindy plugin KV is the source of truth; 
 4. Open the To-dos tab in the right sidebar.
 
 Requires Cindy 0.1.192+. Kiteline is optional; if present, the first run imports its local ledger and subsequent changes sync to it.
+
+1.7.0: Notes can be collapsed/expanded; done items default to collapsed notes.

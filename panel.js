@@ -6,7 +6,7 @@
   var toast = document.getElementById('toast');
 
   var labels = { doing: '进行中', planned: '已计划', pending: '待处理', done: '已完成', blocked: '受阻' };
-  var state = { items: [], doneItems: [], notes: {}, plans: {}, snapshotItems: [], snapshotDetails: {}, editing: null };
+  var state = { items: [], doneItems: [], notes: {}, plans: {}, noteOpen: {}, snapshotItems: [], snapshotDetails: {}, editing: null };
   var channel = new BroadcastChannel('audit-todos');
   var pending = {};
   var seq = 0;
@@ -86,6 +86,11 @@
   function detailOf(item) {
     var key = item.text || item.title || '';
     return item.detail || state.snapshotDetails[key] || '';
+  }
+
+  function noteOpenState(item, isDone) {
+    if (Object.prototype.hasOwnProperty.call(state.noteOpen, item.ref)) return !!state.noteOpen[item.ref];
+    return !isDone;
   }
 
   function loadKV() {
@@ -278,6 +283,15 @@
           card.classList.toggle('open');
           button.textContent = card.classList.contains('open') ? '收起' : '展开';
         }
+        if (action === 'toggle-note') {
+          var body = card.querySelector('.note-body');
+          if (!body) return;
+          var next = body.hidden;
+          state.noteOpen[item.ref] = next;
+          body.hidden = !next;
+          button.textContent = next ? '收起' : '展开';
+          button.setAttribute('aria-expanded', next ? 'true' : 'false');
+        }
         if (action === 'note') { state.editing = item.ref; render(); }
         if (action === 'cancel') { state.editing = null; render(); }
         if (action === 'save') {
@@ -306,7 +320,14 @@
       '<span class="badge ' + esc(status) + '">' + esc(labels[status] || status) + '</span>' +
       '</div>';
     if (detail) html += '<p class="detail">' + esc(detail) + '</p>';
-    if (note) html += '<div class="note"><div class="note-label">备注</div>' + esc(note) + '</div>';
+    if (note) {
+      var isNoteOpen = noteOpenState(item, isDone);
+      html += '<div class="note">' +
+        '<div class="note-head"><span class="note-label">备注</span>' +
+        '<button class="note-toggle" type="button" data-action="toggle-note" aria-expanded="' + (isNoteOpen ? 'true' : 'false') + '">' + (isNoteOpen ? '收起' : '展开') + '</button></div>' +
+        '<div class="note-body"' + (isNoteOpen ? '' : ' hidden') + '>' + esc(note) + '</div>' +
+        '</div>';
+    }
     html += actionButtons(item, status, isDone);
     if (state.editing === item.ref) {
       html += '<div class="editor"><textarea data-note>' + esc(note) + '</textarea>' +
