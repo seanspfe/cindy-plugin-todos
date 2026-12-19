@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.1
+
+- Note editor now starts taller and is vertically resizable.
+
 ## 1.7.0
 
 - Notes can be collapsed/expanded; done items default to collapsed notes.

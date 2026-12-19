@@ -20,3 +20,5 @@ A right-sidebar To-dos panel for Cindy. Cindy plugin KV is the source of truth; 
 Requires Cindy 0.1.192+. Kiteline is optional; if present, the first run imports its local ledger and subsequent changes sync to it.
 
 1.7.0: Notes can be collapsed/expanded; done items default to collapsed notes.
+
+1.7.1: Note editor starts taller and supports vertical drag resizing.

@@ -4,8 +4,8 @@
   "name": "To-dos",
   "description": "在右侧栏查看、备注、标记审计整改待办，并打开原会话。",
   "whenToUse": "用户想查看或推进 Remnawave 审计整改待办、逐条讨论时",
-  "version": "1.7.0",
-  "releaseNotes": "备注支持收起/展开；已完成的条目默认收起备注。",
+  "version": "1.7.1",
+  "releaseNotes": "备注编辑框支持纵向拖拽调整高度；已完成条目默认收起备注。",
   "minCindyVersion": "0.1.192",
   "entry": "main.js",
   "agent": {
